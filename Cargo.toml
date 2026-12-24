@@ -1,0 +1,22 @@
+[package]
+name = "server-watch"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+repository = "https://github.com/iumalabs/server-watch"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+subtle = "2"
+worker = "0.9"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

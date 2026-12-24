@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  # Checks main after every merge.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Required by the ruleset of main: rename both together.
+  # Runs at GitHub, not on the runners at home: the repository is public, and it has to work while
+  # the server at home is off.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the build tools
+        run: |
+          cargo install worker-build --version 0.9.0 --locked
+          npm ci
+      - name: Tests of the review script
+        run: node --test .github/review/review.test.mjs
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Linter
+        run: |
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo clippy --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: End-to-end test
+        run: npm run e2e
+      - name: Build as for a deployment
+        run: npx cf deploy --dry-run

@@ -1,0 +1,60 @@
+name: review
+
+# One review per pull request, not per push: every run uses the limits of the owner's subscription.
+# To review again, close and reopen the pull request.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review]
+    paths-ignore: ["**.md", "**.lock"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Repository variables choose the agent and, if needed, its model. See .github/review/review.mjs.
+  REVIEW_AGENT: ${{ vars.REVIEW_AGENT || 'claude' }}
+  REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  # Not a required check: a used-up subscription limit must not block a merge.
+  review:
+    # Forks and bots do not get the secret. The release pull request has nothing to review.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.user.type != 'Bot' &&
+      !startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          # Otherwise the agent could read the token in .git/config.
+          persist-credentials: false
+      - name: Install the agent
+        run: |
+          export AGENT_DIR="$RUNNER_TEMP/agent"
+          node .github/review/review.mjs install
+          echo "$AGENT_DIR/bin" >> "$GITHUB_PATH"
+      - name: Review
+        env:
+          # Made with "claude setup-token", valid for one year.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .github/review/review.mjs run "$RUNNER_TEMP/findings.json"
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .github/review/review.mjs post "$RUNNER_TEMP/findings.json"

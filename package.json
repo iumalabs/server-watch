@@ -1,0 +1,14 @@
+{
+  "name": "server-watch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "e2e": "node --test e2e/watch.test.mjs"
+  },
+  "devDependencies": {
+    "cf": "^1.4.0",
+    "wrangler": "^4.177.0"
+  }
+}
