@@ -25,6 +25,10 @@ function post(body, token = "report", url = URL) {
   });
 }
 
+function read(token = "read") {
+  return fetch(URL, { headers: { authorization: `Bearer ${token}` } });
+}
+
 /** Wait for the next message. */
 async function message(start, within = 8000) {
   const end = Date.now() + within;
@@ -54,7 +58,7 @@ before(async () => {
   worker = spawn("npx", args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (data) => (log += data));
   for (let i = 0; ; i++) {
-    if (await fetch(URL).then((r) => r.status === 405, () => false)) break;
+    if (await fetch(URL).then((r) => r.status === 401, () => false)) break;
     assert.ok(i < 400 && worker.exitCode === null, `the Worker did not start\n${log}`);
     await sleep(250);
   }
@@ -71,13 +75,22 @@ test("refuses everything but reports with the right token", async () => {
   assert.equal((await post(mains, "wrong")).status, 401);
   assert.equal((await post("{")).status, 400);
   assert.equal((await post(mains, "report", URL.replace("report", ""))).status, 404);
+  assert.equal((await read()).status, 404, "nothing to read yet");
   assert.deepEqual(messages, []);
 });
 
 test("tells the start, notices silence by itself, and tells the return", async () => {
-  assert.equal((await post(mains)).status, 204);
+  assert.equal((await post({ ...mains, guests: { running: 0, waiting: true } })).status, 204);
+  assert.equal((await read("report")).status, 401);
+  assert.equal((await post(mains, "read")).status, 401);
+  const seen = await (await read()).json();
+  assert.equal(seen.state, "running");
+  assert.ok(seen.age <= 2);
+  assert.deepEqual(seen.report.guests, { running: 0, waiting: true });
+  assert.equal(seen.report.voltage, 220);
   await message("👀 Watching the server. On mains power: charge 100%, mains 220 V.");
   await message("❌ No answer from the server");
+  assert.equal((await (await read()).json()).state, "silent");
   await sleep(4000);
   assert.deepEqual(messages, [], "silence is told once");
   await post(mains);

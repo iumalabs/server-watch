@@ -26,18 +26,24 @@ async fn fetch(mut request: Request, env: Env, _context: Context) -> Result<Resp
     if request.path() != "/report" {
         return Response::error("Not found", 404);
     }
-    if request.method() != Method::Post {
-        return Response::error("Use POST", 405);
-    }
+    // A reader must not be able to send reports, so it has its own token.
+    let secret = match request.method() {
+        Method::Post => "REPORT_TOKEN",
+        Method::Get => "READ_TOKEN",
+        _ => return Response::error("Use GET or POST", 405),
+    };
     let given = request.headers().get("authorization")?.unwrap_or_default();
-    if !allowed(&given, &env.secret("REPORT_TOKEN")?.to_string()) {
+    if !allowed(&given, &env.secret(secret)?.to_string()) {
         return Response::error("Wrong token", 401);
+    }
+    let watch = env.durable_object("WATCH")?.get_by_name("server")?;
+    if request.method() == Method::Get {
+        return watch.fetch_with_str("https://watch/").await;
     }
     let body = request.text().await?;
     let Some(report) = parse(&body) else {
         return Response::error("Not a report", 400);
     };
-    let watch = env.durable_object("WATCH")?.get_by_name("server")?;
     let mut init = RequestInit::new();
     init.with_method(Method::Post)
         .with_body(Some(serde_json::to_string(&report)?.into()));
@@ -86,6 +92,12 @@ impl DurableObject for Watch {
     }
 
     async fn fetch(&self, mut request: Request) -> Result<Response> {
+        if request.method() == Method::Get {
+            return match self.load().await? {
+                Some(memory) => Response::from_json(&memory.state.summary(now())),
+                None => Response::error("No report yet", 404),
+            };
+        }
         let report: Report = request.json().await?;
         let _turn = self.turn.lock().await;
         let now = now();
@@ -238,7 +250,9 @@ mod tests {
 
     #[test]
     fn only_reports_are_accepted() {
-        let report = parse(r#"{"status":"OL","charge":80,"runtime":null}"#).unwrap();
+        let report =
+            parse(r#"{"status":"OL","charge":80,"runtime":null,"guests":{"running":3}}"#).unwrap();
+        assert!(report.guests.is_some_and(|g| g.running == 3 && !g.waiting));
         assert_eq!(
             (report.charge, report.voltage, report.stopping),
             (Some(80.0), None, false)

@@ -42,6 +42,36 @@ pub struct Report {
     /// The last report before the system goes down.
     #[serde(default)]
     pub stopping: bool,
+    /// Virtual machines and containers.
+    #[serde(default)]
+    pub guests: Option<Guests>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Guests {
+    pub running: u32,
+    /// The server is on, but does not start them until the UPS has mains power and enough charge.
+    #[serde(default)]
+    pub waiting: bool,
+}
+
+/// The answer to a reader, for example a panel applet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Summary {
+    pub state: Condition,
+    /// Seconds since the last report. Not a time, because the clock of the reader can be wrong.
+    pub age: i64,
+    pub report: Report,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Condition {
+    Running,
+    /// The server said that it goes down.
+    Stopped,
+    /// Off, or without internet.
+    Silent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,7 +170,15 @@ impl State {
 
         if let Some(since) = self.down_since.take() {
             let away = duration(now - since);
-            messages.push(format!("✅ The server is back after {away}. {power}"));
+            let guests = match self.report.guests {
+                Some(Guests { waiting: true, .. }) => {
+                    " VMs and containers wait for mains power and charge."
+                }
+                _ => "",
+            };
+            messages.push(format!(
+                "✅ The server is back after {away}. {power}{guests}"
+            ));
             // The time on battery before the outage says nothing about now.
             self.battery = (source == Source::Battery).then_some(OnBattery {
                 since: now,
@@ -192,6 +230,18 @@ impl State {
         ))
     }
 
+    pub fn summary(&self, now: i64) -> Summary {
+        Summary {
+            state: match self.down_since {
+                None => Condition::Running,
+                Some(_) if self.report.stopping => Condition::Stopped,
+                Some(_) => Condition::Silent,
+            },
+            age: (now - self.reported_at).max(0) / 1000,
+            report: self.report.clone(),
+        }
+    }
+
     /// When to look for silence. `None` if it is already known that the server is down.
     pub fn deadline(&self, rules: Rules) -> Option<i64> {
         self.down_since
@@ -221,6 +271,7 @@ mod tests {
             runtime: Some(3000.0),
             voltage: Some(185.0),
             stopping: false,
+            guests: None,
         }
     }
 
@@ -231,6 +282,7 @@ mod tests {
             runtime: Some(780.0),
             voltage: Some(165.0),
             stopping: false,
+            guests: None,
         }
     }
 
@@ -289,6 +341,7 @@ mod tests {
             runtime: None,
             voltage: None,
             stopping: false,
+            guests: None,
         };
         let (_, messages) = play([
             mains(),
@@ -351,6 +404,36 @@ mod tests {
         let (mut state, _) = play([mains(), battery()]);
         let message = state.on_silence(10 * MINUTE, rules).unwrap();
         assert!(message.contains("probably off"));
+    }
+
+    #[test]
+    fn a_return_says_that_the_guests_wait() {
+        let (mut state, _) = play([mains(), stopping(battery())]);
+        let report = Report {
+            guests: Some(Guests {
+                running: 0,
+                waiting: true,
+            }),
+            ..battery()
+        };
+        let back = state.on_report(report, 10 * MINUTE, Rules::default());
+        assert!(
+            back[0].ends_with("mains 165 V. VMs and containers wait for mains power and charge.")
+        );
+    }
+
+    #[test]
+    fn a_reader_can_tell_running_stopped_and_silent() {
+        let rules = Rules::default();
+        let (mut state, _) = play([mains(), mains()]);
+        let summary = state.summary(MINUTE + 30_000);
+        assert_eq!((summary.state, summary.age), (Condition::Running, 30));
+        state.on_silence(6 * MINUTE, rules);
+        assert_eq!(state.summary(7 * MINUTE).state, Condition::Silent);
+        state.on_report(mains(), 8 * MINUTE, rules);
+        assert_eq!(state.summary(8 * MINUTE).state, Condition::Running);
+        state.on_report(stopping(mains()), 9 * MINUTE, rules);
+        assert_eq!(state.summary(99 * MINUTE).state, Condition::Stopped);
     }
 
     #[test]

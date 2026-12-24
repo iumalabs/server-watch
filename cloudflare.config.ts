@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
         BATTERY_SECONDS: bindings.text(test ? "1" : "120"),
         RETRY_SECONDS: bindings.text(test ? "1" : "60"),
         REPORT_TOKEN: test ? bindings.text("report") : bindings.secret(),
+        READ_TOKEN: test ? bindings.text("read") : bindings.secret(),
         TELEGRAM_TOKEN: test ? bindings.text("bot") : bindings.secret(),
         TELEGRAM_CHAT_ID: test ? bindings.text("42") : bindings.secret(),
       },

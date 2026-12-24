@@ -20,7 +20,7 @@ From outside, a server that is off looks the same as a lost internet connection.
 `POST /report` with the header `Authorization: Bearer <REPORT_TOKEN>`:
 
 ```json
-{ "status": "OB DISCHRG", "charge": 32, "runtime": 780, "voltage": 165, "stopping": false }
+{ "status": "OB DISCHRG", "charge": 32, "runtime": 780, "voltage": 165, "stopping": false, "guests": { "running": 0, "waiting": true } }
 ```
 
 | Field | Meaning |
@@ -30,8 +30,19 @@ From outside, a server that is off looks the same as a lost internet connection.
 | `runtime` | Seconds that the battery would last |
 | `voltage` | Voltage of the mains |
 | `stopping` | `true` in the last report before the system goes down |
+| `guests` | Virtual machines and containers: how many are `running`, and whether they are `waiting` for mains power and charge while the server is already on |
 
 The answer is `204`. Send one report per minute.
+
+## Read the state
+
+`GET /report` with the header `Authorization: Bearer <READ_TOKEN>`. This token cannot send reports.
+
+```json
+{ "state": "running", "age": 21, "report": { "status": "OL", "charge": 80 } }
+```
+
+`state` is `running`, `stopped` (the server said that it goes down) or `silent` (no report for 5 minutes). `age` is the number of seconds since the last report, and `report` is that report. The answer is `404` before the first report.
 
 ## Deploy
 
@@ -45,8 +56,8 @@ npx cf auth login
 ```
 
 1. In Telegram, create a bot with `@BotFather` and send it any message, because a bot cannot write first. Get your chat ID, for example from `@userinfobot`.
-2. Make a random report token: `openssl rand -hex 32`.
-3. Write the three secrets to a file on a memory disk, deploy, and remove the file:
+2. Make two different random tokens, for reports and for reading: `openssl rand -hex 32`.
+3. Write the four secrets to a file on a memory disk, deploy, and remove the file:
 
    ```bash
    umask 077
@@ -57,6 +68,7 @@ npx cf auth login
 
    ```text
    REPORT_TOKEN=...
+   READ_TOKEN=...
    TELEGRAM_TOKEN=...
    TELEGRAM_CHAT_ID=...
    ```
