@@ -10,7 +10,8 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-12-01",
       // Written by worker-build, see wrangler.config.ts.
       entrypoint: "build/index.js",
-      workersDev: true,
+      // Set by whoever deploys: no settings of an installation in this public repository.
+      workersDev: process.env.WORKERS_DEV !== "false",
       previewUrls: false,
       observability: { enabled: true },
       exports: { Watch: exports.durableObject({ storage: "sqlite" }) },

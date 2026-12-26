@@ -79,6 +79,12 @@ The secrets stay when a new version is deployed.
 
 Merging the release pull request deploys the new version. In the settings of the repository, create the environment `production` for the branch `main`, with the secrets `CLOUDFLARE_API_TOKEN` (permission to edit Workers) and `CLOUDFLARE_ACCOUNT_ID`. Both are secrets because the logs of a public repository are public.
 
+### Own domain
+
+The Worker answers at its `workers.dev` address. To use a domain of your own, add it to the Worker outside this repository: in the dashboard, or with Terraform as `cloudflare_workers_custom_domain`. A deployment keeps it.
+
+When everything uses the new address, turn the `workers.dev` address off: set `WORKERS_DEV=false` for `cf deploy`, or as a variable of the environment `production` for the automatic deployment. It is read when the Worker is built.
+
 ## Develop
 
 | Command | What it does |

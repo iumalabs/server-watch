@@ -53,6 +53,8 @@ jobs:
           cargo install worker-build --version 0.9.0 --locked
           npm ci
       - name: Build
+        env:
+          WORKERS_DEV: ${{ vars.WORKERS_DEV }}
         run: npx cf build
       - name: Deploy
         env:
