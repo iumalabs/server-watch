@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/iumalabs/server-watch/compare/v0.1.1...v0.2.0) (2026-12-26)
+
+
+### Features
+
+* let a deployment turn the workers.dev address off ([#6](https://github.com/iumalabs/server-watch/issues/6)) ([dee76e2](https://github.com/iumalabs/server-watch/commit/dee76e20b75a45a71b41213199a28f06c313c641))
+
 ## [0.1.1](https://github.com/iumalabs/server-watch/compare/v0.1.0...v0.1.1) (2026-12-26)
 
 
