@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/iumalabs/server-watch/compare/v0.1.0...v0.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* keep account data out of the public deployment log ([#4](https://github.com/iumalabs/server-watch/issues/4)) ([bfe23f5](https://github.com/iumalabs/server-watch/commit/bfe23f5615316589bef89906803e56ec20d49edf))
+
 ## 0.1.0 (2026-12-24)
 
 
