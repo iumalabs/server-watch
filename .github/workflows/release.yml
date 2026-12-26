@@ -57,6 +57,10 @@ jobs:
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TAG: ${{ needs.release-please.outputs.tag }}
-        run: npx cf deploy --prebuilt --tag "$TAG" --message "Release $TAG"
+        # The log is public, so it must not show the address of the Worker.
+        run: |
+          set -o pipefail
+          npx cf deploy --prebuilt --tag "$TAG" --message "Release $TAG" 2>&1 |
+            sed -E 's/[A-Za-z0-9.-]+\.workers\.dev/<address>/g'

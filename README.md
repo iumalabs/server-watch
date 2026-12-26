@@ -77,7 +77,7 @@ The secrets stay when a new version is deployed.
 
 ### Automatic deployment
 
-Merging the release pull request deploys the new version. In the settings of the repository, create the environment `production` for the branch `main`, with the secret `CLOUDFLARE_API_TOKEN` (permission to edit Workers) and the variable `CLOUDFLARE_ACCOUNT_ID`.
+Merging the release pull request deploys the new version. In the settings of the repository, create the environment `production` for the branch `main`, with the secrets `CLOUDFLARE_API_TOKEN` (permission to edit Workers) and `CLOUDFLARE_ACCOUNT_ID`. Both are secrets because the logs of a public repository are public.
 
 ## Develop
 
